@@ -3,9 +3,10 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { LRUCache } from '../cache/LRUCache';
 import type { PageDimension } from './PageLayoutEngine';
 
-// Configure PDF.js worker via Vite-compatible module URL so it runs off the main thread.
+// Use the legacy worker bundle so older iOS Safari / iPadOS (< 17.4) gets built-in
+// Promise.withResolvers and modern JS polyfills inside the Web Worker.
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
+  'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
   import.meta.url
 ).toString();
 
