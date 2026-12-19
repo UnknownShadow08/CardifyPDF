@@ -57,8 +57,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   error,
 }) => {
   return (
-    <div className="flex-1 overflow-y-auto flex items-center justify-center p-6 pdf-scroll-container">
-      <div className="w-full max-w-3xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-10">
+    <div className="flex-1 overflow-y-auto flex justify-center p-6 pdf-scroll-container">
+      <div className="w-full max-w-3xl my-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-10">
         {/* Hero */}
         <div className="flex flex-col items-center text-center">
           <div className="mb-4 inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs font-semibold">
