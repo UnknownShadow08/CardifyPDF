@@ -105,7 +105,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             aria-label="Current page number"
             className="w-11 h-7 px-1 text-center font-medium rounded border border-[var(--color-border)] bg-[var(--color-surface-muted)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-teal-500/50"
           />
-          <span className="text-[var(--color-text-muted)] font-medium tabular-nums">
+          <span className="text-[var(--color-text-muted)] font-medium tabular-nums whitespace-nowrap shrink-0">
             / {numPages}
           </span>
         </form>
@@ -274,7 +274,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onClick={onOpenFile}
             aria-label="Open PDF"
             title="Open PDF file"
-            className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-3 rounded-md text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-3 rounded-md text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <FileUp className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Open PDF</span>

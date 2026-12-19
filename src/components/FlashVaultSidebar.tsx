@@ -148,7 +148,7 @@ export const FlashVaultSidebar: React.FC<FlashVaultSidebarProps> = ({
             disabled={cards.length === 0}
             onClick={onOpenExport}
             title="Export FLASH-VAULT as ZIP"
-            className="inline-flex items-center gap-1 h-7 px-2 rounded text-[11px] font-semibold border border-[var(--color-border)] text-[var(--color-text)] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
+            className="inline-flex items-center gap-1 h-7 px-2 rounded text-[11px] font-semibold border border-[var(--color-border)] text-[var(--color-text)] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default transition-colors"
           >
             <Archive className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
             <span>Export ZIP</span>
