@@ -37,8 +37,8 @@ export const ExportVaultModal: React.FC<ExportVaultModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl">
         <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text)]">
             <Archive className="w-4 h-4 text-teal-600 dark:text-teal-400" />

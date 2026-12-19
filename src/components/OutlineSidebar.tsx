@@ -9,6 +9,7 @@ interface OutlineSidebarProps {
   currentPage: number;
   onJumpToPage: (page: number) => void;
   onSelectOutlineTopic?: () => void;
+  onClose?: () => void;
 }
 
 const OutlineItem: React.FC<{
@@ -79,6 +80,7 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
   currentPage,
   onJumpToPage,
   onSelectOutlineTopic,
+  onClose,
 }) => {
   const [tab, setTab] = useState<'outline' | 'pages'>(
     outline.length > 0 ? 'outline' : 'pages'
@@ -108,33 +110,53 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
   const pages = Array.from({ length: numPages }, (_, i) => i + 1);
 
   return (
-    <aside className="w-64 shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col min-h-0 select-none">
-      <div className="flex border-b border-[var(--color-border)] p-1 gap-1">
-        <button
-          type="button"
-          onClick={() => setTab('outline')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
-            tab === 'outline'
-              ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
-              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-          }`}
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Outline</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('pages')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
-            tab === 'pages'
-              ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
-              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-          }`}
-        >
-          <Hash className="w-3.5 h-3.5" />
-          <span>Pages</span>
-        </button>
-      </div>
+    <>
+      {onClose && (
+        <div
+          onClick={onClose}
+          className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+        />
+      )}
+      <aside
+        aria-label="Document outline and pages"
+        className="fixed inset-y-0 left-0 z-40 w-[min(18rem,85vw)] shadow-2xl lg:static lg:z-auto lg:w-64 lg:shadow-none shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col min-h-0 select-none"
+      >
+        <div className="flex items-center border-b border-[var(--color-border)] p-1 gap-1">
+          <button
+            type="button"
+            onClick={() => setTab('outline')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
+              tab === 'outline'
+                ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Outline</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('pages')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
+              tab === 'pages'
+                ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <Hash className="w-3.5 h-3.5" />
+            <span>Pages</span>
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close outline sidebar"
+              className="lg:hidden p-1.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
 
       <div className="flex-1 overflow-y-auto p-2 pdf-scroll-container">
         {tab === 'outline' ? (
@@ -202,8 +224,8 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
       </div>
 
       {showResetConfirm && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-xl border border-red-500/40 bg-[var(--color-surface)] shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-red-500/40 bg-[var(--color-surface)] shadow-2xl">
             <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-red-600 dark:text-red-400">
                 <AlertTriangle className="w-4 h-4" />
@@ -254,5 +276,6 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
         </div>
       )}
     </aside>
+    </>
   );
 };

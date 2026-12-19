@@ -232,7 +232,7 @@ export const App: React.FC = () => {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)] relative"
+      className="h-[100dvh] w-screen flex flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)] relative"
     >
       <input
         ref={fileInputRef}
@@ -275,6 +275,7 @@ export const App: React.FC = () => {
             currentPage={state.currentPage}
             onJumpToPage={jumpToPage}
             onSelectOutlineTopic={() => setIsSidebarOpen(false)}
+            onClose={() => setIsSidebarOpen(false)}
           />
         )}
 

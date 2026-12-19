@@ -95,10 +95,15 @@ export const FlashVaultSidebar: React.FC<FlashVaultSidebarProps> = ({
   };
 
   return (
-    <aside
-      aria-label="FLASH-VAULT sidebar"
-      className="w-80 sm:w-[400px] shrink-0 border-l border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col min-h-0 z-10 relative"
-    >
+    <>
+      <div
+        onClick={onClose}
+        className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+      />
+      <aside
+        aria-label="FLASH-VAULT sidebar"
+        className="fixed inset-y-0 right-0 z-40 w-[min(25rem,94vw)] shadow-2xl lg:relative lg:inset-auto lg:z-10 lg:w-[380px] xl:w-[400px] lg:shadow-none shrink-0 border-l border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col min-h-0"
+      >
       {/* Header */}
       <div className="h-11 px-3 border-b border-[var(--color-border)] flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2 min-w-0">
@@ -336,10 +341,11 @@ export const FlashVaultSidebar: React.FC<FlashVaultSidebarProps> = ({
         onClick={onCreateManualCard}
         title="Add manual flashcard (paste OCR/Crop directly without AI)"
         aria-label="Add manual flashcard"
-        className="absolute bottom-4 right-4 w-10 h-10 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-lg flex items-center justify-center cursor-pointer transition-transform active:scale-95 z-20"
+        className="absolute bottom-4 right-4 w-11 h-11 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-lg flex items-center justify-center cursor-pointer transition-transform active:scale-95 z-20"
       >
         <Plus className="w-5 h-5" />
       </button>
     </aside>
+    </>
   );
 };

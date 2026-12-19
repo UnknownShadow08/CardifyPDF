@@ -54,6 +54,10 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
   const [isDraggingSelection, setIsDraggingSelection] = useState(false);
   const [selectionBox, setSelectionBox] = useState<ContentRect | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pinchStateRef = useRef<{
+    initialDistance: number;
+    initialScale: number;
+  } | null>(null);
   const [viewportRect, setViewportRect] = useState<ViewportRect>({
     scrollLeft: 0,
     scrollTop: 0,
@@ -406,6 +410,102 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
     window.addEventListener('mouseup', onWindowMouseUp);
     return () => window.removeEventListener('mouseup', onWindowMouseUp);
   }, [isDraggingSelection, stopPanning]);
+
+  // Touch pinch-to-zoom (2 fingers) and single-finger selection dragging for phones/tablets
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const getTouchDistance = (t1: Touch, t2: Touch) =>
+      Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const dist = getTouchDistance(e.touches[0]!, e.touches[1]!);
+        if (dist > 0) {
+          pinchStateRef.current = {
+            initialDistance: dist,
+            initialScale: scaleRef.current,
+          };
+          setIsZooming(true);
+          scheduler.cancelOutsideRange(0, -1);
+        }
+        return;
+      }
+
+      if (e.touches.length === 1 && captureMode !== 'none') {
+        const t = e.touches[0]!;
+        const rect = el.getBoundingClientRect();
+        const contentX = el.scrollLeft + (t.clientX - rect.left);
+        const contentY = el.scrollTop + (t.clientY - rect.top);
+        dragStartRef.current = { x: contentX, y: contentY };
+        setIsDraggingSelection(true);
+        setSelectionBox({ x: contentX, y: contentY, width: 0, height: 0 });
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchStateRef.current) {
+        e.preventDefault();
+        const t1 = e.touches[0]!;
+        const t2 = e.touches[1]!;
+        const dist = getTouchDistance(t1, t2);
+        const rect = el.getBoundingClientRect();
+        const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+        const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+        const nextScale =
+          pinchStateRef.current.initialScale *
+          (dist / pinchStateRef.current.initialDistance);
+        scaleRef.current = nextScale;
+        onZoomAtPoint(nextScale, midX, midY);
+        if (zoomSettleTimerRef.current !== null) {
+          window.clearTimeout(zoomSettleTimerRef.current);
+        }
+        zoomSettleTimerRef.current = window.setTimeout(() => {
+          setIsZooming(false);
+          zoomSettleTimerRef.current = null;
+        }, 280);
+        return;
+      }
+
+      if (e.touches.length === 1 && dragStartRef.current && captureMode !== 'none') {
+        e.preventDefault();
+        const t = e.touches[0]!;
+        const rect = el.getBoundingClientRect();
+        const currentX = el.scrollLeft + (t.clientX - rect.left);
+        const currentY = el.scrollTop + (t.clientY - rect.top);
+        const start = dragStartRef.current;
+        setSelectionBox({
+          x: Math.min(start.x, currentX),
+          y: Math.min(start.y, currentY),
+          width: Math.abs(currentX - start.x),
+          height: Math.abs(currentY - start.y),
+        });
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (pinchStateRef.current && !zoomSettleTimerRef.current) {
+        setIsZooming(false);
+      }
+      pinchStateRef.current = null;
+      if (dragStartRef.current) {
+        dragStartRef.current = null;
+        setIsDraggingSelection(false);
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [captureMode, onZoomAtPoint, scheduler, viewportRef]);
   const isInteracting = isZooming || isMoving || isPanning;
   const canDragPan =
     viewportRect.width > 0 && contentMinWidth > viewportRect.width;
@@ -431,6 +531,9 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
       onMouseMove={handleMouseMove}
       onMouseUp={stopPanning}
       onMouseLeave={stopPanning}
+      style={{
+        touchAction: captureMode !== 'none' ? 'none' : 'pan-x pan-y',
+      }}
       className={`flex-1 overflow-auto relative pdf-scroll-container bg-[var(--color-bg)] ${
         captureMode !== 'none'
           ? 'cursor-crosshair select-none'
