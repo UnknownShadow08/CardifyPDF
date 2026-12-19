@@ -96,9 +96,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         </button>
 
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-teal-600 text-white text-xs font-bold tracking-tight shrink-0">
-            C
-          </span>
+          <img
+            src="./logo.png"
+            alt="CardifyPDF"
+            className="w-6 h-6 object-contain dark:invert shrink-0"
+          />
           <span className="font-semibold text-sm tracking-tight text-[var(--color-text)] truncate max-w-[200px] sm:max-w-[300px]">
             {hasDoc ? title : 'CardifyPDF'}
           </span>

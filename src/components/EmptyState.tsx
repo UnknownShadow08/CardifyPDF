@@ -62,9 +62,11 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         {/* Hero */}
         <div className="flex flex-col items-center text-center">
           <div className="mb-4 inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs font-semibold">
-            <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-teal-600 text-white text-[10px] font-bold">
-              C
-            </span>
+            <img
+              src="./logo.png"
+              alt="CardifyPDF"
+              className="w-5 h-5 object-contain dark:invert"
+            />
             <span>CardifyPDF</span>
           </div>
 
