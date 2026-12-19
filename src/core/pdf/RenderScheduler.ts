@@ -3,7 +3,7 @@ import { LRUCache } from '../cache/LRUCache';
 import type { PdfDocumentService } from './PdfDocumentService';
 import type { TileRect } from './tileMath';
 
-export const MAX_FULL_PAGE_DIM = 2200;
+export const MAX_FULL_PAGE_DIM = 4096;
 export const BASE_CAP_DIM = 850;
 
 export interface RenderedPageResult {
@@ -36,8 +36,8 @@ interface ActiveJob {
 }
 
 const MAX_CONCURRENT_RENDERS = 1;
-const DEFAULT_CACHE_CAPACITY = 14;
-const MAX_CACHE_BYTES = 64 * 1024 * 1024; // 64 MB hard cap on ImageBitmap memory
+const DEFAULT_CACHE_CAPACITY = 16;
+const MAX_CACHE_BYTES = 96 * 1024 * 1024; // 96 MB hard cap on sharp whole-page bitmaps
 
 /**
  * Coordinates prioritized, cancellable PDF page rendering into GPU-friendly ImageBitmaps.

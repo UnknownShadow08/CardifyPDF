@@ -6,7 +6,6 @@ import {
   type RenderScheduler,
   type RenderedPageResult,
 } from '../core/pdf/RenderScheduler';
-import { computeVisibleTileRect, type TileRect } from '../core/pdf/tileMath';
 
 export interface ViewportRect {
   scrollLeft: number;
@@ -27,22 +26,18 @@ interface PdfPageSlotProps {
 }
 
 export const PdfPageSlot: React.FC<PdfPageSlotProps> = React.memo(
-  ({ slot, scale, isVisible, isZooming, isInteracting, viewportRect, scheduler }) => {
+  ({ slot, scale, isVisible, isInteracting, scheduler }) => {
     const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const sharpCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const isVisibleRef = useRef(isVisible);
     isVisibleRef.current = isVisible;
 
     const [hasRendered, setHasRendered] = useState(false);
-    const [sharpTile, setSharpTile] = useState<TileRect | null>(null);
-    const sharpTileRef = useRef<TileRect | null>(null);
-    sharpTileRef.current = sharpTile;
     const [hasSharpFull, setHasSharpFull] = useState(false);
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const fullW = Math.max(1, Math.round(slot.width * dpr));
     const fullH = Math.max(1, Math.round(slot.height * dpr));
-    const needsTiling = Math.max(fullW, fullH) > MAX_FULL_PAGE_DIM;
 
     // Unscaled dimensions (rounded to 0.1pt) so floating-point zoom math never re-triggers base render
     const unscaledW = Math.round((slot.width / scale) * 10) / 10;
@@ -83,36 +78,20 @@ export const PdfPageSlot: React.FC<PdfPageSlotProps> = React.memo(
       return scheduler.schedule(slot.pageNumber, basePixelScale, 1, priority, drawBase);
     }, [slot.pageNumber, unscaledW, unscaledH, basePixelScale, scheduler]);
 
-    // 2. Sharp Overlay Canvas: renders full-page HiDPI (normal zoom) or visible tile (deep zoom)
-    //    only after interaction settles, sitting cleanly on top of the persistent base canvas.
+    // 2. Sharp Whole-Page Overlay: always caches the ENTIRE current page (capped at MAX_FULL_PAGE_DIM)
+    //    so panning across a zoomed-in page stays uniformly sharp without partial-tile seams.
     useEffect(() => {
       if (isInteracting) {
-        if (isZooming && sharpTileRef.current) {
-          setSharpTile(null);
-        }
         return;
       }
 
-      const drawSharp = (result: RenderedPageResult, tile: TileRect | null) => {
+      const maxDim = Math.max(fullW, fullH, 1);
+      const sharpRatio = maxDim > MAX_FULL_PAGE_DIM ? MAX_FULL_PAGE_DIM / maxDim : 1;
+      const sharpCssScale = scale * sharpRatio;
+
+      const drawSharp = (result: RenderedPageResult) => {
         if (result.bitmap.width === 0 || result.bitmap.height === 0) return;
-        setSharpTile((prev) => {
-          if (prev === null && tile === null) return prev;
-          if (
-            prev &&
-            tile &&
-            prev.x === tile.x &&
-            prev.y === tile.y &&
-            prev.width === tile.width &&
-            prev.height === tile.height
-          ) {
-            return prev;
-          }
-          return tile;
-        });
-        setHasSharpFull((prev) => {
-          const next = tile === null;
-          return prev === next ? prev : next;
-        });
+        setHasSharpFull((prev) => (prev ? prev : true));
         window.requestAnimationFrame(() => {
           const canvas = sharpCanvasRef.current;
           if (!canvas || result.bitmap.width === 0 || result.bitmap.height === 0) return;
@@ -126,74 +105,15 @@ export const PdfPageSlot: React.FC<PdfPageSlotProps> = React.memo(
         });
       };
 
-      if (needsTiling) {
-        setHasSharpFull((prev) => (prev ? false : prev));
-        if (!isVisible) {
-          setSharpTile((prev) => (prev === null ? prev : null));
-          return;
-        }
-
-        const pageLeft = Math.max(0, (viewportRect.contentWidth - slot.width) / 2);
-        const tileRect = computeVisibleTileRect({
-          pageLeft,
-          pageTop: slot.top,
-          pageWidth: slot.width,
-          pageHeight: slot.height,
-          scrollLeft: viewportRect.scrollLeft,
-          scrollTop: viewportRect.scrollTop,
-          viewportWidth: viewportRect.width,
-          viewportHeight: viewportRect.height,
-          margin: 180,
-        });
-
-        if (!tileRect) return;
-
-        return scheduler.schedule(
-          slot.pageNumber,
-          scale,
-          dpr,
-          0,
-          (result) => drawSharp(result, tileRect),
-          tileRect
-        );
-      }
-
-      // Normal zoom: render full-page HiDPI onto sharp overlay
-      const { exact } = scheduler.getCached(slot.pageNumber, scale, dpr);
+      const { exact } = scheduler.getCached(slot.pageNumber, sharpCssScale, dpr);
       if (exact) {
-        drawSharp(exact, null);
+        drawSharp(exact);
         return;
       }
 
       const priority = isVisibleRef.current ? 0 : 1;
-      return scheduler.schedule(
-        slot.pageNumber,
-        scale,
-        dpr,
-        priority,
-        (result) => drawSharp(result, null)
-      );
-    }, [
-      needsTiling,
-      isVisible,
-      isInteracting,
-      isZooming,
-      slot.pageNumber,
-      slot.top,
-      slot.width,
-      slot.height,
-      scale,
-      dpr,
-      viewportRect.scrollLeft,
-      viewportRect.scrollTop,
-      viewportRect.width,
-      viewportRect.height,
-      viewportRect.contentWidth,
-      scheduler,
-    ]);
-
-    const showSharpOverlay =
-      (needsTiling && sharpTile && !isZooming) || (!needsTiling && hasSharpFull);
+      return scheduler.schedule(slot.pageNumber, sharpCssScale, dpr, priority, drawSharp);
+    }, [isVisible, isInteracting, slot.pageNumber, fullW, fullH, scale, dpr, scheduler]);
 
     return (
       <div
@@ -217,27 +137,16 @@ export const PdfPageSlot: React.FC<PdfPageSlotProps> = React.memo(
             display: 'block',
           }}
         />
-        {showSharpOverlay && (
+        {hasSharpFull && (
           <canvas
             ref={sharpCanvasRef}
-            style={
-              sharpTile
-                ? {
-                    position: 'absolute',
-                    left: `${sharpTile.x}px`,
-                    top: `${sharpTile.y}px`,
-                    width: `${sharpTile.width}px`,
-                    height: `${sharpTile.height}px`,
-                    pointerEvents: 'none',
-                  }
-                : {
-                    position: 'absolute',
-                    inset: 0,
-                    width: '100%',
-                    height: '100%',
-                    pointerEvents: 'none',
-                  }
-            }
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+            }}
           />
         )}
         {!hasRendered && (

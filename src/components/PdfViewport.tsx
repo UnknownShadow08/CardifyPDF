@@ -58,6 +58,8 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
   const pinchStateRef = useRef<{
     initialDistance: number;
     initialScale: number;
+    anchorX: number;
+    anchorY: number;
   } | null>(null);
   const [viewportRect, setViewportRect] = useState<ViewportRect>({
     scrollLeft: 0,
@@ -430,11 +432,18 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
       }
 
       if (e.touches.length === 2) {
-        const dist = getTouchDistance(e.touches[0]!, e.touches[1]!);
+        e.preventDefault();
+        const t1 = e.touches[0]!;
+        const t2 = e.touches[1]!;
+        const dist = getTouchDistance(t1, t2);
         if (dist > 0) {
+          const rect = el.getBoundingClientRect();
           pinchStateRef.current = {
             initialDistance: dist,
             initialScale: scaleRef.current,
+            // Lock the zoom anchor to the initial two-finger midpoint to prevent jitter bouncing
+            anchorX: (t1.clientX + t2.clientX) / 2 - rect.left,
+            anchorY: (t1.clientY + t2.clientY) / 2 - rect.top,
           };
           setIsZooming(true);
           scheduler.cancelOutsideRange(0, -1);
@@ -481,14 +490,15 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
         const t1 = e.touches[0]!;
         const t2 = e.touches[1]!;
         const dist = getTouchDistance(t1, t2);
-        const rect = el.getBoundingClientRect();
-        const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
-        const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
-        const nextScale =
-          pinchStateRef.current.initialScale *
-          (dist / pinchStateRef.current.initialDistance);
-        scaleRef.current = nextScale;
-        onZoomAtPoint(nextScale, midX, midY);
+        const { initialScale, initialDistance, anchorX, anchorY } = pinchStateRef.current;
+        const nextScale = initialScale * (dist / initialDistance);
+
+        // Deadzone prevents micro-jitter between fingers from causing layout bounce
+        if (Math.abs(nextScale - scaleRef.current) > 0.008) {
+          scaleRef.current = nextScale;
+          onZoomAtPoint(nextScale, anchorX, anchorY);
+        }
+
         if (zoomSettleTimerRef.current !== null) {
           window.clearTimeout(zoomSettleTimerRef.current);
         }
@@ -526,7 +536,7 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
       }
     };
 
-    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     el.addEventListener('touchend', onTouchEnd, { passive: true });
     el.addEventListener('touchcancel', onTouchEnd, { passive: true });
