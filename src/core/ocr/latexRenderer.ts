@@ -29,6 +29,7 @@ export function renderTextWithLatex(text: string): string {
           return `<div class="my-1.5 overflow-x-auto">${katex.renderToString(tex, {
             displayMode: true,
             throwOnError: false,
+            trust: false,
           })}</div>`;
         } catch {
           return escapeHtml(part);
@@ -41,6 +42,7 @@ export function renderTextWithLatex(text: string): string {
           return katex.renderToString(tex, {
             displayMode: false,
             throwOnError: false,
+            trust: false,
           });
         } catch {
           return escapeHtml(part);
