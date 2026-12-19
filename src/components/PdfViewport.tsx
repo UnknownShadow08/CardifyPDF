@@ -54,6 +54,7 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
   const [isDraggingSelection, setIsDraggingSelection] = useState(false);
   const [selectionBox, setSelectionBox] = useState<ContentRect | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const pinchStateRef = useRef<{
     initialDistance: number;
     initialScale: number;
@@ -343,6 +344,9 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
     if (!el) return;
 
     if (captureMode !== 'none' && e.button === 0 && !e.altKey) {
+      if ((e.target as HTMLElement | null)?.closest('[data-selection-action="true"]')) {
+        return;
+      }
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const contentX = el.scrollLeft + (e.clientX - rect.left);
@@ -420,6 +424,11 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
       Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
 
     const onTouchStart = (e: TouchEvent) => {
+      // Never intercept taps on the selection Enter/Cancel buttons or mode exit pill
+      if ((e.target as HTMLElement | null)?.closest('[data-selection-action="true"]')) {
+        return;
+      }
+
       if (e.touches.length === 2) {
         const dist = getTouchDistance(e.touches[0]!, e.touches[1]!);
         if (dist > 0) {
@@ -441,6 +450,28 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
         dragStartRef.current = { x: contentX, y: contentY };
         setIsDraggingSelection(true);
         setSelectionBox({ x: contentX, y: contentY, width: 0, height: 0 });
+        return;
+      }
+
+      // Double-tap to zoom in/out at the tapped spot for touch users
+      if (e.touches.length === 1 && captureMode === 'none') {
+        const t = e.touches[0]!;
+        const now = Date.now();
+        const prev = lastTapRef.current;
+        if (
+          prev &&
+          now - prev.time < 300 &&
+          Math.hypot(t.clientX - prev.x, t.clientY - prev.y) < 30
+        ) {
+          lastTapRef.current = null;
+          const rect = el.getBoundingClientRect();
+          const pointerX = t.clientX - rect.left;
+          const pointerY = t.clientY - rect.top;
+          const targetScale = scaleRef.current < 1.6 ? 2.0 : 1.0;
+          onZoomAtPoint(targetScale, pointerX, pointerY);
+        } else {
+          lastTapRef.current = { time: now, x: t.clientX, y: t.clientY };
+        }
       }
     };
 
@@ -582,26 +613,87 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
             }`}
           >
             {selectionBox.width >= 6 && selectionBox.height >= 6 && !isDraggingSelection && (
-              <button
-                type="button"
+              <div
+                data-selection-action="true"
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  confirmSelection();
-                }}
+                onTouchStart={(e) => e.stopPropagation()}
                 style={{ pointerEvents: 'auto' }}
-                className={`absolute -bottom-8 right-0 inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-95 ${
-                  captureMode === 'ocr'
-                    ? 'bg-teal-600 hover:bg-teal-700'
-                    : 'bg-orange-600 hover:bg-orange-700'
-                }`}
+                className="absolute -bottom-14 right-0 flex items-center gap-2 z-40"
               >
-                <span>Enter ↵</span>
-              </button>
+                <button
+                  type="button"
+                  data-selection-action="true"
+                  aria-label="Clear selection"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectionBox(null);
+                    dragStartRef.current = null;
+                    setIsDraggingSelection(false);
+                  }}
+                  className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-slate-800/90 hover:bg-slate-900 text-white text-sm font-semibold shadow-lg cursor-pointer active:scale-95 transition-transform"
+                >
+                  ×
+                </button>
+                <button
+                  type="button"
+                  data-selection-action="true"
+                  aria-label={
+                    captureMode === 'ocr'
+                      ? 'Confirm selection and run OCR'
+                      : 'Confirm selection and crop image'
+                  }
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    confirmSelection();
+                  }}
+                  className={`min-h-[44px] inline-flex items-center gap-1.5 whitespace-nowrap px-5 py-2.5 rounded-lg text-sm font-bold text-white shadow-lg cursor-pointer transition-transform active:scale-95 ${
+                    captureMode === 'ocr'
+                      ? 'bg-teal-600 hover:bg-teal-700'
+                      : 'bg-orange-600 hover:bg-orange-700'
+                  }`}
+                >
+                  <span>Enter ↵</span>
+                </button>
+              </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Floating touch-friendly mode banner so touch users can exit OCR/Crop without Esc */}
+      {captureMode !== 'none' && (
+        <div
+          data-selection-action="true"
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-xl backdrop-blur-sm max-w-[92vw]"
+        >
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              captureMode === 'ocr' ? 'bg-teal-400' : 'bg-orange-400'
+            }`}
+          />
+          <span className="truncate">
+            {captureMode === 'ocr' ? 'OCR Mode' : 'Crop Mode'} · Drag to select
+          </span>
+          <button
+            type="button"
+            data-selection-action="true"
+            aria-label="Exit selection mode"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCancelCaptureMode();
+            }}
+            className="ml-1 min-h-[28px] px-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+      )}
     </div>
   );
 };
